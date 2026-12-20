@@ -28,7 +28,7 @@ them unless asked.
 | `hosts/common.nix` | Imported by every host: nix settings and gc, user `contessa`, SSH, Tailscale, firewall, node-exporter, locale. |
 | `hosts/<name>/` | `configuration.nix` (imports `../common.nix` and whatever modules the host runs) and `hardware-configuration.nix`. |
 | `modules/<domain>/<service>.nix` | Reusable modules exposing `fleet.<domain>.<service>` options. |
-| `devenv.nix`, `.envrc` | Dev shell: colmena, sops, age, ssh-to-age, uv. The flake has no `devShells`; devenv is the only shell. |
+| `devenv.nix`, `.envrc` | Dev shell: colmena, sops, age, uv. The flake has no `devShells`; devenv is the only shell. |
 | `.mcp.json` | The `mcp-nixos` server, for looking up packages and options. |
 
 ### Modules
@@ -62,6 +62,30 @@ them unless asked.
   installed with; never change it afterwards.
 - **Commits** use Conventional Commits, `type(scope): summary`, for example
   `feat(homelab): add tailscale funnel routes`.
+
+## Secrets
+
+- **One encrypted file per host:** `secrets/<host>.yaml`, keys nested by app
+  (`watchdawg/database_password`). Add `secrets/shared.yaml` only when a secret must be readable
+  by more than one host.
+- **`.sops.yaml`** lists the admin age key and one age key per host (YAML anchors), with a
+  `creation_rules` entry per host file encrypted to admin + that host. All keys are
+  post-quantum age keys (`age-keygen`).
+- **Admin key**: private key at `~/.config/sops/age/keys.txt` on the admin machine, where sops
+  finds it by default. It decrypts every host file.
+- **Host keys**: the private key lives on the host at `/var/lib/sops-nix/key.txt` (root,
+  0600), backed up on the admin machine at `~/.config/sops/age/hosts/<host>.txt`, never in the
+  repo or the Nix store. Install it out of band (e.g. `nixos-anywhere --extra-files`).
+- **Rotating a key:** generate a new one, update `.sops.yaml`, run `sops updatekeys` then
+  `sops rotate -i` on each file it decrypts, and install the new private key.
+- **Host config** (`hosts/<host>/configuration.nix`) sets `sops.defaultSopsFile`,
+  `sops.age.keyFile`, and empty `sops.age.sshKeyPaths` / `sops.gnupg.sshKeyPaths`. Modules
+  never set these.
+- **App modules** declare their own secrets inside `mkIf cfg.enable`, as
+  `sops.secrets."<app>/<key>" = { owner = ...; };`, and build env files with
+  `sops.templates."<app>.env".content` using `config.sops.placeholder."<app>/<key>"`. Services
+  read `config.sops.secrets."<app>/<key>".path` or `config.sops.templates."<app>.env".path`.
+- Edit values with `sops secrets/<host>.yaml`. Never decrypt to a file in the repo.
 
 ## Commands
 

@@ -6,6 +6,5 @@
     colmena
     sops
     age
-    ssh-to-age
   ];
 }
