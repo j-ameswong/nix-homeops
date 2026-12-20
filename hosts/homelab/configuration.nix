@@ -17,6 +17,7 @@
     ../../modules/backup/databases.nix
     ../../modules/jobs/profile-update.nix
     ../../modules/monitoring/homelab-health.nix
+    ../../modules/apps/snakeup.nix
   ];
 
   # ============================================================================
@@ -72,6 +73,15 @@
   fleet.apps.fic.enable = true;
   fleet.apps.watchdawg.enable = true;
   fleet.apps.assessmentDemo.enable = true;
+
+  # ============================================================================
+  # SNAKEUP
+  # The leaderboard API for the uxhack game, built from a pinned commit
+  # (pkgs/snakeup.nix). Loopback-only, public through Funnel on :443. Its
+  # database is /var/lib/private/snakeup/snekup.db (DynamicUser).
+  # ============================================================================
+
+  fleet.apps.snakeup.enable = true;
 
   # ============================================================================
   # HEALTH CHECK
