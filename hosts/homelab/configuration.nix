@@ -13,6 +13,7 @@
     ../../modules/apps/fic.nix
     ../../modules/apps/watchdawg.nix
     ../../modules/apps/assessment-demo.nix
+    ../../modules/apps/an-archive.nix
     ../../modules/backup/databases.nix
   ];
 
@@ -69,6 +70,13 @@
   fleet.apps.fic.enable = true;
   fleet.apps.watchdawg.enable = true;
   fleet.apps.assessmentDemo.enable = true;
+
+  # ============================================================================
+  # AN-ARCHIVE-OF-YOUR-OWN
+  # Node app run straight from its checkout, on <tailnet-ip>:6767.
+  # ============================================================================
+
+  fleet.apps.anArchive.enable = true;
 
   # ============================================================================
   # BACKUPS
