@@ -25,3 +25,74 @@ Other than Nix/NixOS, companion tools I would need to get everything up and runn
 Stretch goals:
 - Stop using Supabase for [assign-me](https://github.com/j-ameswong/assign-me), self-host the database
 - Self-served fleet management GUI
+
+## homelab pre-deploy checklist
+
+Installing NixOS wipes the OptiPlex's only disk, and the Arch host has no off-host backups.
+Work through this list before the install, in order. [docs/homelab-inventory.md](docs/homelab-inventory.md)
+lists every path named here.
+
+### 1. Everything is ported
+
+- [ ] The services that don't run in Docker are ported, or you accept downtime for them:
+      an-archive-of-your-own, SnakeUp (public on Funnel :443), assignme-db-ping, profile-update,
+      homelab-backup and homelab-health. See `docs/non-docker-services-plan.md`.
+- [ ] `colmena build --on homelab` succeeds.
+
+### 2. Data is off the host
+
+Copy each of these to the admin machine, and check the copies open.
+
+- [ ] `/srv/fic/archive.sqlite3`: **irreplaceable**. Take it with `sqlite3 .backup`, not `cp`, while
+      `fic-archive` is running. Also `ficdb.sqlite3` (hours of AO3 fetching to rebuild; it also holds
+      the watcher's ntfy topic).
+- [ ] `/srv/src/an-archive-of-your-own/db/ao3.sqlite3` and `/opt/snakeup/server/data/snekup.db`.
+- [ ] A fresh `pg_dump -Fc` of watchdawg. The `watchdawg_database` volume isn't carried over, so
+      restore this dump into the new volume.
+- [ ] `/srv/src/wf-market-watchdawg/deploy/`: `market.jar` and `watches.yaml` aren't in git.
+      `watchdawg.service` won't start without `market.jar`.
+- [ ] The newest `/var/backups/homelab/<timestamp>/`, as a cross-check.
+
+### 3. Host identity and keys
+
+- [ ] `/var/lib/tailscale/` is copied (root, 0700). It keeps the node, its tailnet IP and the
+      Funnel certs. If you re-enrol instead, set the new IP in `fleet.networking.tailscale.address`
+      in `hosts/homelab/configuration.nix`.
+- [ ] `/etc/ssh/ssh_host_*_key` is copied if you want to keep the host's SSH identity. Otherwise
+      clear the old entry from `known_hosts` on every client.
+- [ ] The host's age key, `~/.config/sops/age/hosts/homelab.txt` on the admin machine, is ready to
+      install at `/var/lib/sops-nix/key.txt` (root, 0600).
+- [ ] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it, and
+      profile-update pushes with it. Nix doesn't manage it.
+- [ ] With `nixos-anywhere`, pass the three items above through `--extra-files`. Add it to
+      `devenv.nix` first.
+
+### 4. Secrets
+
+- [ ] `sops secrets/homelab.yaml` holds a real value for every key the enabled modules declare.
+- [ ] `watchdawg/database_password` matches the password in the restored database. It's baked
+      into the Postgres role.
+- [ ] `monitoring/ntfy_topic` is set. On the Arch host it's empty, so health alerts went nowhere.
+
+### 5. Install
+
+- [ ] Replace `hosts/homelab/hardware-configuration.nix` with
+      `nixos-generate-config --show-hardware-config` from the installer. Make sure the disk labels
+      match.
+- [ ] Until Tailscale is up, colmena can't reach `homelab` by its MagicDNS name. Use the LAN IP
+      for the install.
+
+### 6. After the first deploy
+
+- [ ] Restore the data before the apps write to it: stop the app's unit, restore its files under
+      `/srv/fic` (uid 1000) and `/srv/src`, run `pg_restore` into the watchdawg Postgres, then
+      start the unit.
+- [ ] `colmena exec --on homelab -- systemctl --failed` is empty, and the `checkout-*` units
+      cloned their repos.
+- [ ] `tailscale funnel status` shows `:8443 → 127.0.0.1:18080`, and `:443 → 127.0.0.1:3001`
+      once SnakeUp is ported.
+- [ ] The tailnet endpoints answer: `:8000/api/stats`, `:8765/`, `:8080/v1/health`,
+      `:8081/actuator/health`. Both Funnel URLs answer from outside the tailnet.
+- [ ] `fic-watch` delivers to ntfy. Fix the stale `base-url` (`arch-t480`) in
+      `ao3-watcher/deploy/ntfy/server.yml`.
+- [ ] Reboot once. Tailscale, Docker and every app should come back up without manual steps.

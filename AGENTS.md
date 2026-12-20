@@ -15,6 +15,7 @@ Ported so far: the base system (user, SSH, Tailscale, firewall, node-exporter), 
 compose apps (fic stack, watchdawg, assessment demo). The Node apps, scheduled jobs, backups and
 health check are still to port. NixOS is not yet installed on the machine, so
 `hosts/homelab/hardware-configuration.nix` is a placeholder (see the comment at its top).
+SPEC.md has the pre-deploy checklist.
 
 The other hosts in SPEC.md (`homelab-pro`, `arch`, `arch-t480`) are not started. Don't add
 them unless asked.
