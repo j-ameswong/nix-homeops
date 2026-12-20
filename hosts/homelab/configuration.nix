@@ -16,6 +16,7 @@
     ../../modules/apps/an-archive.nix
     ../../modules/backup/databases.nix
     ../../modules/jobs/profile-update.nix
+    ../../modules/monitoring/homelab-health.nix
   ];
 
   # ============================================================================
@@ -71,6 +72,76 @@
   fleet.apps.fic.enable = true;
   fleet.apps.watchdawg.enable = true;
   fleet.apps.assessmentDemo.enable = true;
+
+  # ============================================================================
+  # HEALTH CHECK
+  # homelab-health runs every 5 minutes and posts to the fic stack's ntfy when
+  # the set of failing checks changes. Add each app's units, containers and
+  # probes here when its module is enabled.
+  # ============================================================================
+
+  fleet.monitoring.homelabHealth =
+    let
+      tailnet = config.fleet.networking.tailscale.address;
+      health = config.fleet.monitoring.homelabHealth;
+      assessmentDemo = config.fleet.apps.assessmentDemo;
+    in
+    {
+      enable = true;
+      tailnetFqdn = "homelab.tailf13813.ts.net";
+
+      units = [
+        "docker.service"
+        "tailscaled.service"
+        "sshd.service"
+        "systemd-timesyncd.service"
+        "fic-archive.service"
+        "fic-rules.service"
+        "fic-ntfy.service"
+        "fic-refresh.timer"
+        "fic-watch.timer"
+        "watchdawg.service"
+        "assessment-demo.service"
+        "tailscale-funnel-assessment-demo.service"
+      ];
+
+      containers = [
+        "fic-archive"
+        "fic-rules"
+        "fic-ntfy"
+        "watchdawg-market-1"
+        "watchdawg-postgres-1"
+        "assessment-manager-demo-backend-1"
+      ];
+
+      httpChecks = [
+        {
+          name = "ficarchive";
+          url = "http://${tailnet}:8000/api/stats";
+        }
+        {
+          name = "fic-rules";
+          url = "http://${tailnet}:8765/";
+        }
+        {
+          name = "ntfy";
+          url = "${health.ntfyUrl}/v1/health";
+        }
+        {
+          name = "watchdawg";
+          url = "http://127.0.0.1:8081/actuator/health";
+        }
+        {
+          name = "assessment-demo";
+          url = "http://127.0.0.1:${toString assessmentDemo.port}/api/health";
+        }
+        # Through tailscaled's Serve proxy, i.e. what Funnel forwards to.
+        {
+          name = "funnel-assessment-demo";
+          url = "https://${health.tailnetFqdn}:${toString assessmentDemo.funnelPort}/api/health";
+        }
+      ];
+    };
 
   # ============================================================================
   # PROFILE UPDATE
