@@ -15,6 +15,7 @@
     ../../modules/apps/assessment-demo.nix
     ../../modules/apps/an-archive.nix
     ../../modules/backup/databases.nix
+    ../../modules/jobs/profile-update.nix
   ];
 
   # ============================================================================
@@ -70,6 +71,14 @@
   fleet.apps.fic.enable = true;
   fleet.apps.watchdawg.enable = true;
   fleet.apps.assessmentDemo.enable = true;
+
+  # ============================================================================
+  # PROFILE UPDATE
+  # Every 6 hours, refreshes the github.com/j-ameswong profile README with
+  # homelab stats and pushes it with the deploy key in sops.
+  # ============================================================================
+
+  fleet.jobs.profileUpdate.enable = true;
 
   # ============================================================================
   # AN-ARCHIVE-OF-YOUR-OWN
