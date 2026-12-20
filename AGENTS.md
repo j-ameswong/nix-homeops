@@ -11,9 +11,11 @@ The MVP is **`homelab`**, a Dell OptiPlex 9020M, ported from
 is the reference for what has to exist here: its `README.md` lists the services and timers,
 `docs/host.md` the hardware and network exposure, and `roles/` the actual setup.
 
-Ported so far: the base system (user, SSH, Tailscale, firewall, node-exporter), Docker, and the
-compose apps (fic stack, watchdawg, assessment demo). The Node apps, scheduled jobs, backups and
-health check are still to port. NixOS is not yet installed on the machine, so
+Every service on the Arch host is ported: the base system (user, SSH, Tailscale, firewall,
+node-exporter), Docker, the compose apps (fic stack, watchdawg, assessment demo), the Node apps
+(an-archive-of-your-own, SnakeUp), profile-update, backups and the health check
+([docs/non-docker-services-plan.md](docs/non-docker-services-plan.md)). assignme-db-ping was
+dropped. None of it has run on NixOS yet. NixOS is not yet installed on the machine, so
 `hosts/homelab/hardware-configuration.nix` is a placeholder (see the comment at its top).
 SPEC.md has the pre-deploy checklist.
 
@@ -29,6 +31,7 @@ them unless asked.
 | `hosts/common.nix` | Imported by every host: nix settings and gc, user `contessa`, SSH, Tailscale, firewall, node-exporter, locale. |
 | `hosts/<name>/` | `configuration.nix` (imports `../common.nix` and whatever modules the host runs) and `hardware-configuration.nix`. |
 | `modules/<domain>/<service>.nix` | Reusable modules exposing `fleet.<domain>.<service>` options. |
+| `pkgs/<name>.nix` | Packages for apps built from their repos, pinned with `fetchFromGitHub` (bump `rev` and `hash` to update). Modules `callPackage` them. |
 | `devenv.nix`, `.envrc` | Dev shell: colmena, sops, age, uv. The flake has no `devShells`; devenv is the only shell. |
 | `.mcp.json` | The `mcp-nixos` server, for looking up packages and options. |
 
@@ -41,6 +44,11 @@ them unless asked.
 | `virtualisation/docker.nix` | homelab | dockerd waits for `tailscale wait` at boot, restarts always, live-restore, log rotation. |
 | `apps/checkouts.nix` | homelab | `fleet.apps.checkouts.<name>` gives `checkout-<name>.service`, which clones a repo once if its directory is missing. Never pulls. |
 | `apps/fic.nix`, `apps/watchdawg.nix`, `apps/assessment-demo.nix` | homelab | Compose projects from checkouts under `/srv/src`, wrapped in oneshot units (`compose up -d` / `down`) that only Want docker and tailscaled, so restarting either never runs `down`. Env files come from Nix (non-secret) or `sops.templates`. |
+| `apps/an-archive.nix` | homelab | an-archive-of-your-own, run with nixpkgs Node from its checkout (no build step). Binds the tailnet address :6767; secrets from a sops template. Data in the checkout's `db/`. |
+| `apps/snakeup.nix` | homelab | SnakeUp API from `pkgs/snakeup.nix` (`buildNpmPackage`, better-sqlite3 built from source). DynamicUser, data in `/var/lib/private/snakeup`, loopback only, public on Funnel :443. |
+| `jobs/profile-update.nix` | homelab | Timer that refreshes the GitHub profile README (`pkgs/profile-update.nix`) and pushes with the sops deploy key. |
+| `backup/databases.nix` | homelab | Nightly `homelab-backup`: sqlite `.backup` and `pg_dump` into `/var/backups/homelab`, 14 days kept. The host config lists the databases. No off-host copy yet. |
+| `monitoring/homelab-health.nix` | homelab | `homelab-health` every 5 min: units, containers, HTTP probes, disk, backups. Alerts to the fic stack's ntfy on change. The host config lists the checks. |
 | `monitoring/prometheus.nix`, `monitoring/grafana.nix` | nothing yet | SPEC.md wants them; not part of the MVP. Grafana still has the template's `admin`/`admin` login and anonymous viewer access, so fix that before enabling it. |
 | `networking/reverse-proxy.nix`, `security/self-signed-ca.{nix,md}` | nothing | Kept from the template as reference. They open 80/443 on every interface, which goes against the network rule below. Don't import them as they are. |
 

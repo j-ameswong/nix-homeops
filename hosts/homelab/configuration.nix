@@ -14,10 +14,10 @@
     ../../modules/apps/watchdawg.nix
     ../../modules/apps/assessment-demo.nix
     ../../modules/apps/an-archive.nix
-    ../../modules/backup/databases.nix
-    ../../modules/jobs/profile-update.nix
-    ../../modules/monitoring/homelab-health.nix
     ../../modules/apps/snakeup.nix
+    ../../modules/jobs/profile-update.nix
+    ../../modules/backup/databases.nix
+    ../../modules/monitoring/homelab-health.nix
   ];
 
   # ============================================================================
@@ -75,6 +75,13 @@
   fleet.apps.assessmentDemo.enable = true;
 
   # ============================================================================
+  # AN-ARCHIVE-OF-YOUR-OWN
+  # Node app run straight from its checkout, on <tailnet-ip>:6767.
+  # ============================================================================
+
+  fleet.apps.anArchive.enable = true;
+
+  # ============================================================================
   # SNAKEUP
   # The leaderboard API for the uxhack game, built from a pinned commit
   # (pkgs/snakeup.nix). Loopback-only, public through Funnel on :443. Its
@@ -82,6 +89,38 @@
   # ============================================================================
 
   fleet.apps.snakeup.enable = true;
+
+  # ============================================================================
+  # PROFILE UPDATE
+  # Every 6 hours, refreshes the github.com/j-ameswong profile README with
+  # homelab stats and pushes it with the deploy key in sops.
+  # ============================================================================
+
+  fleet.jobs.profileUpdate.enable = true;
+
+  # ============================================================================
+  # BACKUPS
+  # Nightly at 03:30, ahead of fic-refresh, into /var/backups/homelab with
+  # 14 days kept. No off-host copy yet (rsyncTarget is unset).
+  # ============================================================================
+
+  fleet.backup.databases = {
+    enable = true;
+    sqlite = {
+      # The system of record for reading state; nothing can rebuild it.
+      fic-archive = "${config.fleet.apps.fic.dataDir}/archive.sqlite3";
+      # Rebuildable from the Markdown corpus, but only with hours of AO3 re-fetching.
+      fic-ficdb = "${config.fleet.apps.fic.dataDir}/ficdb.sqlite3";
+      an-archive-ao3 = "${config.fleet.apps.anArchive.directory}/db/ao3.sqlite3";
+      # DynamicUser state: /var/lib/snakeup is a symlink into /var/lib/private.
+      snakeup = "/var/lib/private/snakeup/snekup.db";
+    };
+    postgres.watchdawg = {
+      container = "watchdawg-postgres-1";
+      user = "watchdawg";
+      database = "watchdawg";
+    };
+  };
 
   # ============================================================================
   # HEALTH CHECK
@@ -95,10 +134,14 @@
       tailnet = config.fleet.networking.tailscale.address;
       health = config.fleet.monitoring.homelabHealth;
       assessmentDemo = config.fleet.apps.assessmentDemo;
+      anArchive = config.fleet.apps.anArchive;
+      snakeup = config.fleet.apps.snakeup;
     in
     {
       enable = true;
       tailnetFqdn = "homelab.tailf13813.ts.net";
+      checkBackups = true;
+      backupDirectory = config.fleet.backup.databases.directory;
 
       units = [
         "docker.service"
@@ -113,6 +156,11 @@
         "watchdawg.service"
         "assessment-demo.service"
         "tailscale-funnel-assessment-demo.service"
+        "an-archive-of-your-own.service"
+        "snakeup.service"
+        "tailscale-funnel-snakeup.service"
+        "profile-update.timer"
+        "homelab-backup.timer"
       ];
 
       containers = [
@@ -145,49 +193,25 @@
           name = "assessment-demo";
           url = "http://127.0.0.1:${toString assessmentDemo.port}/api/health";
         }
+        {
+          name = "an-archive-of-your-own";
+          url = "http://${tailnet}:${toString anArchive.port}/";
+        }
+        {
+          name = "snakeup";
+          url = "http://127.0.0.1:${toString snakeup.port}/api/health";
+        }
         # Through tailscaled's Serve proxy, i.e. what Funnel forwards to.
         {
           name = "funnel-assessment-demo";
           url = "https://${health.tailnetFqdn}:${toString assessmentDemo.funnelPort}/api/health";
         }
+        {
+          name = "funnel-snakeup";
+          url = "https://${health.tailnetFqdn}:${toString snakeup.funnelPort}/api/health";
+        }
       ];
     };
-
-  # ============================================================================
-  # PROFILE UPDATE
-  # Every 6 hours, refreshes the github.com/j-ameswong profile README with
-  # homelab stats and pushes it with the deploy key in sops.
-  # ============================================================================
-
-  fleet.jobs.profileUpdate.enable = true;
-
-  # ============================================================================
-  # AN-ARCHIVE-OF-YOUR-OWN
-  # Node app run straight from its checkout, on <tailnet-ip>:6767.
-  # ============================================================================
-
-  fleet.apps.anArchive.enable = true;
-
-  # ============================================================================
-  # BACKUPS
-  # Nightly at 03:30, ahead of fic-refresh, into /var/backups/homelab with
-  # 14 days kept. No off-host copy yet (rsyncTarget is unset).
-  # ============================================================================
-
-  fleet.backup.databases = {
-    enable = true;
-    sqlite = {
-      # The system of record for reading state; nothing can rebuild it.
-      fic-archive = "${config.fleet.apps.fic.dataDir}/archive.sqlite3";
-      # Rebuildable from the Markdown corpus, but only with hours of AO3 re-fetching.
-      fic-ficdb = "${config.fleet.apps.fic.dataDir}/ficdb.sqlite3";
-    };
-    postgres.watchdawg = {
-      container = "watchdawg-postgres-1";
-      user = "watchdawg";
-      database = "watchdawg";
-    };
-  };
 
   # ============================================================================
   # LOGGING
