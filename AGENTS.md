@@ -37,7 +37,6 @@ them unless asked.
 |---|---|---|
 | `monitoring/node-exporter.nix` | every host, via `common.nix` | Port 9100 on the tailnet only. |
 | `monitoring/prometheus.nix`, `monitoring/grafana.nix` | nothing yet | SPEC.md wants them; not part of the MVP. Grafana still has the template's `admin`/`admin` login and anonymous viewer access, so fix that before enabling it. |
-| `apps/freshrss.nix` | nothing | Kept from the template as an example of a service run with `virtualisation.oci-containers`. |
 | `networking/reverse-proxy.nix`, `security/self-signed-ca.{nix,md}` | nothing | Kept from the template as reference. They open 80/443 on every interface, which goes against the network rule below. Don't import them as they are. |
 
 ## Rules
