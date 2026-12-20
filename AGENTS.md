@@ -72,22 +72,5 @@ colmena apply --on homelab dry-activate
 colmena apply --on homelab            # deploy
 colmena apply --on @homelab           # deploy by tag
 colmena exec --on homelab -- systemctl --failed
-nix flake lock path:.                 # after changing inputs
+nix flake lock                        # after changing inputs
 ```
-
-### Git object format workaround
-
-This repo uses SHA-256 git objects. The Nix in use can't open such repos ("unknown object format
-'sha256'"), so any flake command that refers to the repo as `.` or `git+file:` fails, and that
-includes colmena run from the repo root. Until that's fixed:
-
-- Run `nix` flake commands on `path:.`.
-- For colmena, run it from a copy of the tree without `.git`:
-
-  ```sh
-  d=$(mktemp -d) && tar cf - --exclude=.git --exclude=.devenv --exclude=.direnv . | tar xf - -C "$d"
-  (cd "$d" && colmena eval -E '...')
-  ```
-
-A `path:` flake includes untracked files, which a git flake would not. Make sure new files are
-tracked anyway.
