@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 
 {
   # ============================================================================
@@ -13,6 +13,7 @@
     ../../modules/apps/fic.nix
     ../../modules/apps/watchdawg.nix
     ../../modules/apps/assessment-demo.nix
+    ../../modules/backup/databases.nix
   ];
 
   # ============================================================================
@@ -68,6 +69,27 @@
   fleet.apps.fic.enable = true;
   fleet.apps.watchdawg.enable = true;
   fleet.apps.assessmentDemo.enable = true;
+
+  # ============================================================================
+  # BACKUPS
+  # Nightly at 03:30, ahead of fic-refresh, into /var/backups/homelab with
+  # 14 days kept. No off-host copy yet (rsyncTarget is unset).
+  # ============================================================================
+
+  fleet.backup.databases = {
+    enable = true;
+    sqlite = {
+      # The system of record for reading state; nothing can rebuild it.
+      fic-archive = "${config.fleet.apps.fic.dataDir}/archive.sqlite3";
+      # Rebuildable from the Markdown corpus, but only with hours of AO3 re-fetching.
+      fic-ficdb = "${config.fleet.apps.fic.dataDir}/ficdb.sqlite3";
+    };
+    postgres.watchdawg = {
+      container = "watchdawg-postgres-1";
+      user = "watchdawg";
+      database = "watchdawg";
+    };
+  };
 
   # ============================================================================
   # LOGGING
