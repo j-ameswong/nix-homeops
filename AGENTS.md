@@ -1,0 +1,93 @@
+# AGENTS.md
+
+NixOS configuration for a small personal fleet on one Tailscale tailnet, deployed with Colmena.
+Hosts are being migrated here from per-host Ansible repos. [SPEC.md](SPEC.md) has the plan and
+the list of hosts.
+
+## Status
+
+The MVP is **`homelab`**, a Dell OptiPlex 9020M, ported from
+[homelab-optiplex](https://github.com/j-ameswong/homelab-optiplex) (Ansible on Arch). That repo
+is the reference for what has to exist here: its `README.md` lists the services and timers,
+`docs/host.md` the hardware and network exposure, and `roles/` the actual setup.
+
+So far only the base system is here: user, SSH, Tailscale, firewall, node-exporter. The apps,
+compose stacks, scheduled jobs, backups and health check are still to port. NixOS is not yet
+installed on the machine, so `hosts/homelab/hardware-configuration.nix` is a placeholder (see
+the comment at its top).
+
+The other hosts in SPEC.md (`homelab-pro`, `arch`, `arch-t480`) are not started. Don't add
+them unless asked.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `flake.nix` | Inputs (nixpkgs `nixos-26.11`, colmena, home-manager, sops-nix) and the `colmenaHive` output. Builds one node per entry in `hosts.nix`. Every node gets the home-manager and sops-nix NixOS modules. |
+| `hosts.nix` | Inventory: `address` (Tailscale MagicDNS name), deploy `user`, and colmena `tags`. Each key must have a `hosts/<key>/` directory. |
+| `hosts/common.nix` | Imported by every host: nix settings and gc, user `contessa`, SSH, Tailscale, firewall, node-exporter, locale. |
+| `hosts/<name>/` | `configuration.nix` (imports `../common.nix` and whatever modules the host runs) and `hardware-configuration.nix`. |
+| `modules/<domain>/<service>.nix` | Reusable modules exposing `fleet.<domain>.<service>` options. |
+| `devenv.nix`, `.envrc` | Dev shell: colmena, sops, age, ssh-to-age, uv. The flake has no `devShells`; devenv is the only shell. |
+| `.mcp.json` | The `mcp-nixos` server, for looking up packages and options. |
+
+### Modules
+
+| Module | Used by | Notes |
+|---|---|---|
+| `monitoring/node-exporter.nix` | every host, via `common.nix` | Port 9100 on the tailnet only. |
+| `monitoring/prometheus.nix`, `monitoring/grafana.nix` | nothing yet | SPEC.md wants them; not part of the MVP. Grafana still has the template's `admin`/`admin` login and anonymous viewer access, so fix that before enabling it. |
+| `apps/freshrss.nix` | nothing | Kept from the template as an example of a service run with `virtualisation.oci-containers`. |
+| `networking/reverse-proxy.nix`, `security/self-signed-ca.{nix,md}` | nothing | Kept from the template as reference. They open 80/443 on every interface, which goes against the network rule below. Don't import them as they are. |
+
+## Rules
+
+- **Network exposure:** hosts join networks they don't control, so only SSH (22) is open on
+  every interface. A service opens its port with
+  `networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts`,
+  never with `networking.firewall.allowedTCPPorts`. Anything public goes through Tailscale
+  Funnel, not an open port.
+- **Secrets** go through sops-nix. Never commit plaintext secrets, and never put them in the
+  Nix store (no secret string literals in Nix code). Point services at the
+  `config.sops.secrets.<name>.path` file instead.
+- **Tools** come from `devenv.nix`. Add missing tools there; don't install them globally. Run
+  them with `direnv exec . <cmd>` if your shell hasn't loaded direnv.
+- **Modules** follow the existing pattern: a `cfg = config.fleet.<domain>.<service>` binding,
+  then `options` (with `mkEnableOption` and `mkOption`s), then `config = mkIf cfg.enable { ... }`.
+  Use two-space indentation and the `# ===` section banners the existing files use.
+- **New host:** add it to `hosts.nix` and create `hosts/<name>/configuration.nix` and
+  `hardware-configuration.nix`. `flake.nix` picks it up on its own.
+- **Versions:** the colmena input tag in `flake.nix` must match the colmena version devenv
+  provides (now 0.6.0). Bump them together. `system.stateVersion` is the release a host was
+  installed with; never change it afterwards.
+- **Commits** use Conventional Commits, `type(scope): summary`, for example
+  `feat(homelab): add tailscale funnel routes`.
+
+## Commands
+
+```sh
+colmena eval -E '{ nodes, ... }: nodes.homelab.config.system.build.toplevel.drvPath'  # evaluate only
+colmena build --on homelab            # build without deploying
+colmena apply --on homelab dry-activate
+colmena apply --on homelab            # deploy
+colmena apply --on @homelab           # deploy by tag
+colmena exec --on homelab -- systemctl --failed
+nix flake lock path:.                 # after changing inputs
+```
+
+### Git object format workaround
+
+This repo uses SHA-256 git objects. The Nix in use can't open such repos ("unknown object format
+'sha256'"), so any flake command that refers to the repo as `.` or `git+file:` fails, and that
+includes colmena run from the repo root. Until that's fixed:
+
+- Run `nix` flake commands on `path:.`.
+- For colmena, run it from a copy of the tree without `.git`:
+
+  ```sh
+  d=$(mktemp -d) && tar cf - --exclude=.git --exclude=.devenv --exclude=.direnv . | tar xf - -C "$d"
+  (cd "$d" && colmena eval -E '...')
+  ```
+
+A `path:` flake includes untracked files, which a git flake would not. Make sure new files are
+tracked anyway.
