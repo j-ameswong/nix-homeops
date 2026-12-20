@@ -11,10 +11,10 @@ The MVP is **`homelab`**, a Dell OptiPlex 9020M, ported from
 is the reference for what has to exist here: its `README.md` lists the services and timers,
 `docs/host.md` the hardware and network exposure, and `roles/` the actual setup.
 
-So far only the base system is here: user, SSH, Tailscale, firewall, node-exporter. The apps,
-compose stacks, scheduled jobs, backups and health check are still to port. NixOS is not yet
-installed on the machine, so `hosts/homelab/hardware-configuration.nix` is a placeholder (see
-the comment at its top).
+Ported so far: the base system (user, SSH, Tailscale, firewall, node-exporter), Docker, and the
+compose apps (fic stack, watchdawg, assessment demo). The Node apps, scheduled jobs, backups and
+health check are still to port. NixOS is not yet installed on the machine, so
+`hosts/homelab/hardware-configuration.nix` is a placeholder (see the comment at its top).
 
 The other hosts in SPEC.md (`homelab-pro`, `arch`, `arch-t480`) are not started. Don't add
 them unless asked.
@@ -36,6 +36,10 @@ them unless asked.
 | Module | Used by | Notes |
 |---|---|---|
 | `monitoring/node-exporter.nix` | every host, via `common.nix` | Port 9100 on the tailnet only. |
+| `networking/tailscale.nix` | every host, via `common.nix` | tailscaled restarts always. `address` is the tailnet IP apps publish on; `funnel.routes` gives one oneshot unit per public route. |
+| `virtualisation/docker.nix` | homelab | dockerd waits for `tailscale wait` at boot, restarts always, live-restore, log rotation. |
+| `apps/checkouts.nix` | homelab | `fleet.apps.checkouts.<name>` gives `checkout-<name>.service`, which clones a repo once if its directory is missing. Never pulls. |
+| `apps/fic.nix`, `apps/watchdawg.nix`, `apps/assessment-demo.nix` | homelab | Compose projects from checkouts under `/srv/src`, wrapped in oneshot units (`compose up -d` / `down`) that only Want docker and tailscaled, so restarting either never runs `down`. Env files come from Nix (non-secret) or `sops.templates`. |
 | `monitoring/prometheus.nix`, `monitoring/grafana.nix` | nothing yet | SPEC.md wants them; not part of the MVP. Grafana still has the template's `admin`/`admin` login and anonymous viewer access, so fix that before enabling it. |
 | `networking/reverse-proxy.nix`, `security/self-signed-ca.{nix,md}` | nothing | Kept from the template as reference. They open 80/443 on every interface, which goes against the network rule below. Don't import them as they are. |
 

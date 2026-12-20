@@ -9,6 +9,7 @@
 
   imports = [
     ../modules/monitoring/node-exporter.nix
+    ../modules/networking/tailscale.nix
   ];
 
   # ============================================================================
@@ -70,7 +71,7 @@
   networking.firewall.enable = true;
   networking.firewall.allowedTCPPorts = [ 22 ];
 
-  services.tailscale.enable = true;
+  fleet.networking.tailscale.enable = true;
 
   # ============================================================================
   # SERVICES
