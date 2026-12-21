@@ -98,7 +98,7 @@ in
         "docker.service"
         "fic-watch.timer"
       ];
-      description = "Units that must be active. Any other failed unit also fails the check.";
+      description = "Units that must be active. Any other failed unit also fails the check, unless it is in `warnOnlyUnits`.";
     };
 
     warnOnlyUnits = mkOption {

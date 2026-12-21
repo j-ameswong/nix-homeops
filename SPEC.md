@@ -11,7 +11,7 @@ Currently my "fleet" is connected to my personal tailnet, and consists of:
 
 The plan is to migrate these over to NixOS from Ansible, and store their configurations in this repo.
 
-Use [this template](https://github.com/logandonley/fleet) as a base.
+The repo is based on [this template](https://github.com/logandonley/fleet).
 
 ## Implementation Details
 Other than Nix/NixOS, companion tools I would need to get everything up and running include:
@@ -34,9 +34,9 @@ lists every path named here.
 
 ### 1. Everything is ported
 
-- [x] The services that don't run in Docker are ported, or you accept downtime for them:
-      an-archive-of-your-own, SnakeUp (public on Funnel :443), assignme-db-ping, profile-update,
-      homelab-backup and homelab-health. See `docs/non-docker-services-plan.md`.
+- [x] The services that don't run in Docker are ported: an-archive-of-your-own, SnakeUp (public
+      on Funnel :443), profile-update, homelab-backup and homelab-health. assignme-db-ping is
+      dropped. See `docs/non-docker-services-plan.md`.
 - [x] `colmena build --on homelab` succeeds (with the placeholder hardware config; rebuild after replacing it in step 5).
 
 ### 2. Data is off the host
@@ -72,7 +72,7 @@ Copy each of these to the admin machine, and check the copies open.
 - [ ] `sops secrets/homelab.yaml` holds a real value for every key the enabled modules declare.
 - [ ] `watchdawg/database_password` matches the password in the restored database. It's baked
       into the Postgres role.
-- [ ] `monitoring/ntfy_topic` is set. On the Arch host it's empty, so health alerts went nowhere.
+- [ ] `monitoring/ntfy_topic` is set. On the Arch host it's empty, so health alerts go nowhere.
 
 ### 5. Install
 
@@ -97,7 +97,8 @@ Copy each of these to the admin machine, and check the copies open.
 - [ ] The tailnet endpoints answer: `:8000/api/stats`, `:8765/`, `:8080/v1/health`,
       `:8081/actuator/health`, `:6767/`. Both Funnel URLs answer from outside the tailnet.
 - [ ] `systemd-analyze security snakeup` looks right, and SnakeUp answers `/api/health` through
-      Funnel. Its sandbox hasn't run as root before, and it hides `/proc/meminfo` from Node.
+      Funnel. Its sandbox is untested on a real host, and `ProcSubset=pid` hides `/proc/meminfo`
+      from Node.
 - [ ] `systemctl start homelab-backup` succeeds, and the new run in `/var/backups/homelab` has no
       `FAILED` file and includes `snakeup.sqlite3.gz`. That one is read as SnakeUp's dynamic user
       from under `/var/lib/private`, which hasn't been tested.

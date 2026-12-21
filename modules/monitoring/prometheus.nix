@@ -60,7 +60,7 @@ in
           ];
         }
 
-        # Node exporters - auto-discover fleet hosts
+        # Node exporters listed in nodeExporterTargets
         {
           job_name = "node-exporter";
           static_configs = [

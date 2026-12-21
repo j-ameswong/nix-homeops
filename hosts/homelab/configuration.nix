@@ -61,7 +61,7 @@
   # ============================================================================
   # CONTAINERS
   # Each compose app is wrapped in oneshot systemd units that run
-  # `docker compose up` from the app's checkout under /srv/src. Docker waits
+  # `docker compose up` from the app's directory under /srv/src. Docker waits
   # for tailscaled at boot, and both restart whenever they exit.
   # ============================================================================
 

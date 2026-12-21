@@ -1,9 +1,9 @@
 Step 1: Download the CA Certificate
 
-First, get the CA certificate from alpha:
+First, copy the CA certificate from the host that runs fleet-ca-setup:
 
-# Download the CA certificate from alpha
-scp logan@192.168.122.55:/var/lib/fleet-ca/ca-cert.pem ~/Downloads/fleet-ca.pem
+# Download the CA certificate from <host>
+scp contessa@<host>:/var/lib/fleet-ca/ca-cert.pem ~/Downloads/fleet-ca.pem
 
 Step 2: Install in Your Browser/OS
 
