@@ -34,10 +34,10 @@ lists every path named here.
 
 ### 1. Everything is ported
 
-- [ ] The services that don't run in Docker are ported, or you accept downtime for them:
+- [x] The services that don't run in Docker are ported, or you accept downtime for them:
       an-archive-of-your-own, SnakeUp (public on Funnel :443), assignme-db-ping, profile-update,
       homelab-backup and homelab-health. See `docs/non-docker-services-plan.md`.
-- [ ] `colmena build --on homelab` succeeds.
+- [x] `colmena build --on homelab` succeeds (with the placeholder hardware config; rebuild after replacing it in step 5).
 
 ### 2. Data is off the host
 
@@ -62,8 +62,8 @@ Copy each of these to the admin machine, and check the copies open.
       clear the old entry from `known_hosts` on every client.
 - [ ] The host's age key, `~/.config/sops/age/hosts/homelab.txt` on the admin machine, is ready to
       install at `/var/lib/sops-nix/key.txt` (root, 0600).
-- [ ] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it, and
-      profile-update pushes with it. Nix doesn't manage it.
+- [ ] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it. Nix doesn't
+      manage it. (profile-update pushes with its own deploy key from sops.)
 - [ ] With `nixos-anywhere`, pass the three items above through `--extra-files`. Add it to
       `devenv.nix` first.
 
@@ -86,13 +86,24 @@ Copy each of these to the admin machine, and check the copies open.
 
 - [ ] Restore the data before the apps write to it: stop the app's unit, restore its files under
       `/srv/fic` (uid 1000) and `/srv/src`, run `pg_restore` into the watchdawg Postgres, then
-      start the unit.
+      start the unit. an-archive won't serve pages until `db/ao3.sqlite3` is back in its checkout,
+      because it doesn't create its own tables.
+- [ ] Restore SnakeUp's database: start `snakeup` once so systemd creates
+      `/var/lib/private/snakeup` and its owner, stop it, copy `snekup.db` in, `chown` it to the
+      directory's owner, then start it again.
 - [ ] `colmena exec --on homelab -- systemctl --failed` is empty, and the `checkout-*` units
       cloned their repos.
-- [ ] `tailscale funnel status` shows `:8443 → 127.0.0.1:18080`, and `:443 → 127.0.0.1:3001`
-      once SnakeUp is ported.
+- [ ] `tailscale funnel status` shows `:8443 → 127.0.0.1:18080` and `:443 → 127.0.0.1:3001`.
 - [ ] The tailnet endpoints answer: `:8000/api/stats`, `:8765/`, `:8080/v1/health`,
-      `:8081/actuator/health`. Both Funnel URLs answer from outside the tailnet.
+      `:8081/actuator/health`, `:6767/`. Both Funnel URLs answer from outside the tailnet.
+- [ ] `systemd-analyze security snakeup` looks right, and SnakeUp answers `/api/health` through
+      Funnel. Its sandbox hasn't run as root before, and it hides `/proc/meminfo` from Node.
+- [ ] `systemctl start homelab-backup` succeeds, and the new run in `/var/backups/homelab` has no
+      `FAILED` file and includes `snakeup.sqlite3.gz`. That one is read as SnakeUp's dynamic user
+      from under `/var/lib/private`, which hasn't been tested.
+- [ ] `systemctl start profile-update` pushes, or reports "No changes.". This proves GitHub accepts
+      the deploy key.
+- [ ] `homelab-health` (without `--notify`) reports every check OK, and a test failure reaches ntfy.
 - [ ] `fic-watch` delivers to ntfy. Fix the stale `base-url` (`arch-t480`) in
       `ao3-watcher/deploy/ntfy/server.yml`.
 - [ ] Reboot once. Tailscale, Docker and every app should come back up without manual steps.
