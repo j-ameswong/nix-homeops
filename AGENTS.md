@@ -20,14 +20,14 @@ dropped. None of it has run on NixOS yet. NixOS is not yet installed on the mach
 SPEC.md has the pre-deploy checklist.
 
 `t480-nixos` is a practice host: the second laptop (SPEC.md's `arch-t480`), running NixOS with
-only `common.nix`. The other hosts in SPEC.md (`homelab-pro`, `arch`) are not started. Don't add
+`common.nix`, a Hyprland desktop and Neovim, both configured from their dotfile repos. The other hosts in SPEC.md (`homelab-pro`, `arch`) are not started. Don't add
 them unless asked.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `flake.nix` | Inputs (nixpkgs `nixos-26.11`, colmena, home-manager, sops-nix) and the `colmenaHive` output. Builds one node per entry in `hosts.nix`. Every node gets the home-manager and sops-nix NixOS modules. |
+| `flake.nix` | Inputs (nixpkgs `nixos-26.11`, nixpkgs-unstable, colmena, home-manager, sops-nix) and the `colmenaHive` output. Builds one node per entry in `hosts.nix`. Every node gets the home-manager and sops-nix NixOS modules, and a `pkgsUnstable` module argument for packages the release has too old. |
 | `hosts.nix` | Inventory: `address` (Tailscale MagicDNS name), deploy `user`, and colmena `tags`. Each key must have a `hosts/<key>/` directory. |
 | `hosts/common.nix` | Imported by every host: nix settings and gc, user `contessa`, SSH, Tailscale, firewall, node-exporter, locale. |
 | `hosts/<name>/` | `configuration.nix` (imports `../common.nix` and whatever modules the host runs) and `hardware-configuration.nix`. |
@@ -43,13 +43,15 @@ them unless asked.
 | `monitoring/node-exporter.nix` | every host, via `common.nix` | Port 9100 on the tailnet only. |
 | `networking/tailscale.nix` | every host, via `common.nix` | tailscaled restarts always. `address` is the tailnet IP apps publish on; `funnel.routes` gives one oneshot unit per public route. |
 | `virtualisation/docker.nix` | homelab | dockerd waits for `tailscale wait` at boot, restarts always, live-restore, log rotation. |
-| `apps/checkouts.nix` | homelab | `fleet.apps.checkouts.<name>` gives `checkout-<name>.service`, which clones a repo once if its directory is missing. Never pulls. |
+| `apps/checkouts.nix` | homelab, t480-nixos | `fleet.apps.checkouts.<name>` gives `checkout-<name>.service`, which clones a repo once if its directory is missing. Never pulls. |
 | `apps/fic.nix`, `apps/watchdawg.nix`, `apps/assessment-demo.nix` | homelab | Compose projects under `/srv/src` (git checkouts, except watchdawg's copied `deploy/` directory), wrapped in oneshot units (`compose up -d` / `down`). The long-running units Want docker (and tailscaled, for fic and watchdawg) instead of Requiring them, so restarting either never runs `down`. Env files come from Nix (non-secret) or `sops.templates`. |
 | `apps/an-archive.nix` | homelab | an-archive-of-your-own, run with nixpkgs Node from its checkout (no build step). Binds the tailnet address :6767; secrets from a sops template. Data in the checkout's `db/`. |
 | `apps/snakeup.nix` | homelab | SnakeUp API from `pkgs/snakeup.nix` (`buildNpmPackage`, better-sqlite3 built from source). DynamicUser, data in `/var/lib/private/snakeup`, loopback only, public on Funnel :443. |
 | `jobs/profile-update.nix` | homelab | Timer that refreshes the GitHub profile README (`pkgs/profile-update.nix`) and pushes with the sops deploy key. |
 | `backup/databases.nix` | homelab | Nightly `homelab-backup`: sqlite `.backup` and `pg_dump` into `/var/backups/homelab`, 14 days kept. The host config lists the databases. No off-host copy yet. |
 | `monitoring/homelab-health.nix` | homelab | `homelab-health` every 5 min: units, containers, HTTP probes, disk, backups. Alerts to the fic stack's ntfy on change. The host config lists the checks. |
+| `desktop/hyprland.nix` | t480-nixos | Hyprland, ly, PipeWire, bluetooth and fonts. Clones [archdots](https://github.com/j-ameswong/archdots) to `~/Documents/Archdots/archdots` and links its `hypr`, `waybar`, `kitty`, etc. into `~/.config` with out-of-store symlinks, so edits on the host apply at once. Installs the programs the configs call. |
+| `editors/neovim.nix` | t480-nixos | Clones [nvim-dotfiles](https://github.com/j-ameswong/nvim-dotfiles) straight into `~/.config/nvim` (lazy.nvim rewrites `lazy-lock.json`, so it can't be a store path) and installs the build tools plugins need. nix-ld runs Mason's binaries. t480-nixos takes Neovim from `pkgsUnstable`, since the config needs 0.13. |
 | `monitoring/prometheus.nix`, `monitoring/grafana.nix` | nothing yet | SPEC.md wants them; not part of the MVP. Grafana still has the template's `admin`/`admin` login and anonymous viewer access, so fix that before enabling it. |
 | `networking/reverse-proxy.nix`, `security/self-signed-ca.{nix,md}` | nothing | Kept from the template as reference. The reverse proxy opens 80/443 on every interface, which goes against the network rule below, and the CA only issues certificates for it. Don't import them as they are. |
 
