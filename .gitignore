@@ -5,3 +5,6 @@ devenv.local.yaml
 
 # direnv
 .direnv
+
+# Off-host backups of hosts (plaintext data and keys)
+/backups/

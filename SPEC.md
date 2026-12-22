@@ -41,28 +41,30 @@ lists every path named here.
 
 ### 2. Data is off the host
 
-Copy each of these to the admin machine, and check the copies open.
+Copy each of these to the admin machine, and check the copies open. Copies go in
+`backups/homelab/<UTC timestamp>/` in this repo, which git ignores. The 2026-12-22 copy is
+`backups/homelab/20261222T170650Z/`; take a fresh one right before the install.
 
-- [ ] `/srv/fic/archive.sqlite3`: **irreplaceable**. Take it with `sqlite3 .backup`, not `cp`, while
+- [x] `/srv/fic/archive.sqlite3`: **irreplaceable**. Take it with `sqlite3 .backup`, not `cp`, while
       `fic-archive` is running. Also `ficdb.sqlite3` (hours of AO3 fetching to rebuild; it also holds
       the watcher's ntfy topic).
-- [ ] `/srv/src/an-archive-of-your-own/db/ao3.sqlite3` and `/opt/snakeup/server/data/snekup.db`.
-- [ ] A fresh `pg_dump -Fc` of watchdawg. The `watchdawg_database` volume isn't carried over, so
+- [x] `/srv/src/an-archive-of-your-own/db/ao3.sqlite3` and `/opt/snakeup/server/data/snekup.db`.
+- [x] A fresh `pg_dump -Fc` of watchdawg. The `watchdawg_database` volume isn't carried over, so
       restore this dump into the new volume.
-- [ ] `/srv/src/wf-market-watchdawg/deploy/`: `market.jar` and `watches.yaml` aren't in git.
+- [x] `/srv/src/wf-market-watchdawg/deploy/`: `market.jar` and `watches.yaml` aren't in git.
       `watchdawg.service` won't start without `market.jar`.
-- [ ] The newest `/var/backups/homelab/<timestamp>/`, as a cross-check.
+- [x] The newest `/var/backups/homelab/<timestamp>/`, as a cross-check.
 
 ### 3. Host identity and keys
 
-- [ ] `/var/lib/tailscale/` is copied (root, 0700). It keeps the node, its tailnet IP and the
+- [x] `/var/lib/tailscale/` is copied (root, 0700). It keeps the node, its tailnet IP and the
       Funnel certs. If you re-enrol instead, set the new IP in `fleet.networking.tailscale.address`
       in `hosts/homelab/configuration.nix`.
-- [ ] `/etc/ssh/ssh_host_*_key` is copied if you want to keep the host's SSH identity. Otherwise
+- [x] `/etc/ssh/ssh_host_*_key` is copied if you want to keep the host's SSH identity. Otherwise
       clear the old entry from `known_hosts` on every client.
 - [ ] The host's age key, `~/.config/sops/age/hosts/homelab.txt` on the admin machine, is ready to
       install at `/var/lib/sops-nix/key.txt` (root, 0600).
-- [ ] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it. Nix doesn't
+- [x] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it. Nix doesn't
       manage it. (profile-update pushes with its own deploy key from sops.)
 - [ ] With `nixos-anywhere`, pass the three items above through `--extra-files`. Add it to
       `devenv.nix` first.
