@@ -11,4 +11,10 @@
     user = "contessa";
     tags = [ "homelab" ];
   };
+
+  t480-nixos = {
+    address = "t480-nixos";
+    user = "contessa";
+    tags = [ "laptop" ];
+  };
 }

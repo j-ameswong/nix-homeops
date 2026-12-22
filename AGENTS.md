@@ -19,7 +19,8 @@ dropped. None of it has run on NixOS yet. NixOS is not yet installed on the mach
 `hosts/homelab/hardware-configuration.nix` is a placeholder (see the comment at its top).
 SPEC.md has the pre-deploy checklist.
 
-The other hosts in SPEC.md (`homelab-pro`, `arch`, `arch-t480`) are not started. Don't add
+`t480-nixos` is a practice host: the second laptop (SPEC.md's `arch-t480`), running NixOS with
+only `common.nix`. The other hosts in SPEC.md (`homelab-pro`, `arch`) are not started. Don't add
 them unless asked.
 
 ## Layout
