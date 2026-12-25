@@ -71,7 +71,10 @@
   };
 
   fleet.apps.fic.enable = true;
-  fleet.apps.watchdawg.enable = true;
+  fleet.apps.watchdawg = {
+    enable = true;
+    databaseOnTailnet = true;
+  };
   fleet.apps.assessmentDemo.enable = true;
 
   # ============================================================================
