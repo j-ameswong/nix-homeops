@@ -57,8 +57,8 @@ let
 
       # Run sqlite3 as the database's owner. Opening a WAL database as root can
       # leave root-owned -wal/-shm files beside it, which the app then cannot
-      # open. The database's directory is entered as root first, so the owner
-      # needs no access to its parents (e.g. /var/lib/private for DynamicUser).
+      # open. CAP_DAC_READ_SEARCH lets the owner through parents it cannot enter
+      # (e.g. /var/lib/private for DynamicUser), since sqlite opens full paths.
       backup_sqlite() {
         local name=$1 src=$2 owner work
         if [[ ! -f $src ]]; then
@@ -67,9 +67,9 @@ let
         owner=$(stat -c %u "$src")
         work=$staging/$name
         install -d -m 0700 -o "$owner" "$work"
-        if (cd "$(dirname "$src")" \
-              && setpriv --reuid="$owner" --regid="$(stat -c %g "$src")" --clear-groups \
-                   sqlite3 "$(basename "$src")" ".backup '$work/$name.sqlite3'") \
+        if setpriv --reuid="$owner" --regid="$(stat -c %g "$src")" --clear-groups \
+             --inh-caps=+dac_read_search --ambient-caps=+dac_read_search \
+             sqlite3 "$src" ".backup '$work/$name.sqlite3'" \
            && [[ $(sqlite3 "$work/$name.sqlite3" 'PRAGMA integrity_check;') == ok ]]; then
           gzip -6 "$work/$name.sqlite3"
           mv "$work/$name.sqlite3.gz" "$staging/"
