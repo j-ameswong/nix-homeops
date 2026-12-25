@@ -106,6 +106,20 @@ in
     # assigned before it starts. Only db/ and logs/ are writable.
     # --------------------------------------------------------------------------
 
+    # logs/ is gitignored, so a fresh clone lacks it. The app's sandbox needs
+    # the path to exist before any of the app unit's commands can run.
+    systemd.services.an-archive-logs = {
+      description = "Create the log directory of an-archive-of-your-own";
+      after = [ "checkout-an-archive-of-your-own.service" ];
+      requires = [ "checkout-an-archive-of-your-own.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        User = cfg.user;
+        Group = user.group;
+        ExecStart = "${pkgs.coreutils}/bin/install -d ${cfg.directory}/logs";
+      };
+    };
+
     systemd.services.an-archive-of-your-own = {
       description = "an-archive-of-your-own: the archive web app, over Tailscale";
       documentation = [ "https://github.com/j-ameswong/an-archive-of-your-own" ];
@@ -113,11 +127,13 @@ in
         "tailscaled.service"
         "network-online.target"
         "checkout-an-archive-of-your-own.service"
+        "an-archive-logs.service"
       ];
       wants = [ "network-online.target" ];
       requires = [
         "tailscaled.service"
         "checkout-an-archive-of-your-own.service"
+        "an-archive-logs.service"
       ];
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
@@ -126,12 +142,7 @@ in
         Group = user.group;
         WorkingDirectory = cfg.directory;
         EnvironmentFile = config.sops.templates."an-archive.env".path;
-        ExecStartPre = [
-          # logs/ is gitignored, so a fresh clone lacks it, and ReadWritePaths
-          # fails on a missing path. "+" runs this outside the sandbox.
-          "+${pkgs.coreutils}/bin/install -d -o ${cfg.user} -g ${user.group} ${cfg.directory}/logs"
-          "${pkgs.coreutils}/bin/timeout 60 ${tailscale} wait"
-        ];
+        ExecStartPre = "${pkgs.coreutils}/bin/timeout 60 ${tailscale} wait";
         ExecStart = "${cfg.package}/bin/node server/server.js";
         Restart = "on-failure";
         RestartSec = 5;
