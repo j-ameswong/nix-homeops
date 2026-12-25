@@ -48,6 +48,8 @@ Copy each of these to the admin machine, and check the copies open. Copies go in
 - [x] `/srv/fic/archive.sqlite3`: **irreplaceable**. Take it with `sqlite3 .backup`, not `cp`, while
       `fic-archive` is running. Also `ficdb.sqlite3` (hours of AO3 fetching to rebuild; it also holds
       the watcher's ntfy topic).
+- [x] `/srv/fic/inbox.jsonl`: what the phone added since the last `fic-refresh`. Copy it after
+      stopping the fic units, or run `fic-refresh` first so it drains into the database.
 - [x] `/srv/src/an-archive-of-your-own/db/ao3.sqlite3` and `/opt/snakeup/server/data/snekup.db`.
 - [x] A fresh `pg_dump -Fc` of watchdawg. The `watchdawg_database` volume isn't carried over, so
       restore this dump into the new volume.
@@ -62,51 +64,66 @@ Copy each of these to the admin machine, and check the copies open. Copies go in
       in `hosts/homelab/configuration.nix`.
 - [x] `/etc/ssh/ssh_host_*_key` is copied if you want to keep the host's SSH identity. Otherwise
       clear the old entry from `known_hosts` on every client.
-- [ ] The host's age key, `~/.config/sops/age/hosts/homelab.txt` on the admin machine, is ready to
+- [x] The host's age key, `~/.config/sops/age/hosts/homelab.txt` on the admin machine, is ready to
       install at `/var/lib/sops-nix/key.txt` (root, 0600).
 - [x] contessa's `~/.ssh/id_ed25519` is copied. The private checkouts clone with it. Nix doesn't
       manage it. (profile-update pushes with its own deploy key from sops.)
-- [ ] With `nixos-anywhere`, pass the three items above through `--extra-files`. Add it to
-      `devenv.nix` first.
 
 ### 4. Secrets
 
-- [ ] `sops secrets/homelab.yaml` holds a real value for every key the enabled modules declare.
-- [ ] `watchdawg/database_password` matches the password in the restored database. It's baked
+- [x] `sops secrets/homelab.yaml` holds a real value for every key the enabled modules declare.
+- [x] `watchdawg/database_password` matches the password in the restored database. It's baked
       into the Postgres role.
-- [ ] `monitoring/ntfy_topic` is set. On the Arch host it's empty, so health alerts go nowhere.
+- [x] `monitoring/ntfy_topic` is set. On the Arch host it's empty, so health alerts go nowhere.
 
 ### 5. Install
 
-- [ ] Replace `hosts/homelab/hardware-configuration.nix` with
+- [x] Replace `hosts/homelab/hardware-configuration.nix` with
       `nixos-generate-config --show-hardware-config` from the installer. Make sure the disk labels
       match.
-- [ ] Until Tailscale is up, colmena can't reach `homelab` by its MagicDNS name. Use the LAN IP
+- [x] Until Tailscale is up, colmena can't reach `homelab` by its MagicDNS name. Use the LAN IP
       for the install.
 
 ### 6. After the first deploy
 
-- [ ] Restore the data before the apps write to it: stop the app's unit, restore its files under
-      `/srv/fic` (uid 1000) and `/srv/src`, run `pg_restore` into the watchdawg Postgres, then
-      start the unit. an-archive won't serve pages until `db/ao3.sqlite3` is back in its checkout,
-      because it doesn't create its own tables.
-- [ ] Restore SnakeUp's database: start `snakeup` once so systemd creates
+- [x] Restore the files before the apps write to them: stop the app's unit, restore its files under
+      `/srv/fic` (uid 1000) and `/srv/src`, then start the unit. Let the `checkout-*` units clone
+      first: they skip a directory that already exists. an-archive won't serve pages until
+      `db/ao3.sqlite3` is back in its checkout, because it doesn't create its own tables.
+- [x] Restore watchdawg's database. Copy `deploy/` back first and start `watchdawg`, which creates
+      the volume. A plain `pg_restore` isn't enough: TimescaleDB needs its pre/post-restore hooks
+      and an empty database. The `dropdb` below is only for the fresh install, where the database
+      holds nothing worth keeping. If a command fails, leave `market` stopped.
+
+      ```sh
+      docker stop watchdawg-market-1
+      docker exec watchdawg-postgres-1 dropdb -U watchdawg --force watchdawg
+      docker exec watchdawg-postgres-1 createdb -U watchdawg watchdawg
+      docker exec watchdawg-postgres-1 psql -v ON_ERROR_STOP=1 -U watchdawg -d watchdawg \
+        -c 'CREATE EXTENSION IF NOT EXISTS timescaledb; SELECT timescaledb_pre_restore();'
+      docker exec -i watchdawg-postgres-1 pg_restore -U watchdawg -d watchdawg \
+        --exit-on-error --no-owner < watchdawg.dump
+      docker exec watchdawg-postgres-1 psql -v ON_ERROR_STOP=1 -U watchdawg -d watchdawg \
+        -c 'SELECT timescaledb_post_restore(); SELECT count(*) FROM order_event;'
+      docker start watchdawg-market-1
+      ```
+- [x] Restore SnakeUp's database: start `snakeup` once so systemd creates
       `/var/lib/private/snakeup` and its owner, stop it, copy `snekup.db` in, `chown` it to the
       directory's owner, then start it again.
-- [ ] `colmena exec --on homelab -- systemctl --failed` is empty, and the `checkout-*` units
+- [x] `colmena exec --on homelab -- systemctl --failed` is empty, and the `checkout-*` units
       cloned their repos.
-- [ ] `tailscale funnel status` shows `:8443 → 127.0.0.1:18080` and `:443 → 127.0.0.1:3001`.
-- [ ] The tailnet endpoints answer: `:8000/api/stats`, `:8765/`, `:8080/v1/health`,
+- [x] `tailscale funnel status` shows `:8443 → 127.0.0.1:18080` and `:443 → 127.0.0.1:3001`.
+- [x] The tailnet endpoints answer: `:8000/api/stats`, `:8765/`, `:8080/v1/health`,
       `:8081/actuator/health`, `:6767/`. Both Funnel URLs answer from outside the tailnet.
-- [ ] `systemd-analyze security snakeup` looks right, and SnakeUp answers `/api/health` through
+- [x] `systemd-analyze security snakeup` looks right, and SnakeUp answers `/api/health` through
       Funnel. Its sandbox is untested on a real host, and `ProcSubset=pid` hides `/proc/meminfo`
       from Node.
-- [ ] `systemctl start homelab-backup` succeeds, and the new run in `/var/backups/homelab` has no
+- [x] `systemctl start homelab-backup` succeeds, and the new run in `/var/backups/homelab` has no
       `FAILED` file and includes `snakeup.sqlite3.gz`. That one is read as SnakeUp's dynamic user
       from under `/var/lib/private`, which hasn't been tested.
-- [ ] `systemctl start profile-update` pushes, or reports "No changes.". This proves GitHub accepts
+- [x] `systemctl start profile-update` pushes, or reports "No changes.". This proves GitHub accepts
       the deploy key.
-- [ ] `homelab-health` (without `--notify`) reports every check OK, and a test failure reaches ntfy.
+- [x] `homelab-health` (without `--notify`) reports every check OK, and a test failure reaches ntfy.
 - [ ] `fic-watch` delivers to ntfy. Fix the stale `base-url` (`arch-t480`) in
       `ao3-watcher/deploy/ntfy/server.yml`.
-- [ ] Reboot once. Tailscale, Docker and every app should come back up without manual steps.
+- [x] Reboot once. Tailscale, Docker and every app should come back up without manual steps.

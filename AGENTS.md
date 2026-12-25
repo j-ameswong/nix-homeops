@@ -11,13 +11,11 @@ The MVP is **`homelab`**, a Dell OptiPlex 9020M, ported from
 is the reference for what has to exist here: its `README.md` lists the services and timers,
 `docs/host.md` the hardware and network exposure, and `roles/` the actual setup.
 
-Every service on the Arch host is ported: the base system (user, SSH, Tailscale, firewall,
-node-exporter), Docker, the compose apps (fic stack, watchdawg, assessment demo), the Node apps
-(an-archive-of-your-own, SnakeUp), profile-update, backups and the health check
+`homelab` runs NixOS with every service from the Arch host: the base system (user, SSH, Tailscale,
+firewall, node-exporter), Docker, the compose apps (fic stack, watchdawg, assessment demo), the
+Node apps (an-archive-of-your-own, SnakeUp), profile-update, backups and the health check
 ([docs/non-docker-services-plan.md](docs/non-docker-services-plan.md)). assignme-db-ping was
-dropped. None of it has run on NixOS yet. NixOS is not yet installed on the machine, so
-`hosts/homelab/hardware-configuration.nix` is a placeholder (see the comment at its top).
-SPEC.md has the pre-deploy checklist.
+dropped. SPEC.md has the install and restore checklist, with what is still open.
 
 `t480-nixos` is a practice host: the second laptop (SPEC.md's `arch-t480`), running NixOS with
 `common.nix`, a Hyprland desktop and Neovim, both configured from their dotfile repos. The other hosts in SPEC.md (`homelab-pro`, `arch`) are not started. Don't add
